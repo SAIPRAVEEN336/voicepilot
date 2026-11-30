@@ -1,0 +1,6 @@
+{
+  "name": "JanVaani",
+  "description": "Voice-first civic grievance and municipal service filing prototype for India. Speak in Hindi, Hinglish, English, or regional languages to file, route, and track civic issues end to end.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

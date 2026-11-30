@@ -1,0 +1,242 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Citizen or officer account profile stored privately per user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Citizen display name."
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["Hindi", "Hinglish", "English", "Tamil", "Telugu", "Marathi", "Bengali", "Kannada"],
+          "description": "Preferred spoken and confirmation language."
+        },
+        "defaultWard": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "Optional default municipal ward or locality."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update."
+        }
+      },
+      "required": ["uid", "displayName", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "Grievance": {
+      "title": "Grievance",
+      "description": "Voice-filed civic infrastructure grievance ticket.",
+      "type": "object",
+      "properties": {
+        "ticketNumber": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 32,
+          "pattern": "^JV-[0-9]{4}-[0-9]{4}$",
+          "description": "Human-readable civic tracking number."
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the reporting citizen."
+        },
+        "reporterName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "First or display name of the citizen."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Short structured ticket title."
+        },
+        "transcript": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 2000,
+          "description": "Original speech transcript in the citizen's spoken language."
+        },
+        "englishSummary": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500,
+          "description": "Concise English summary for municipal dispatch."
+        },
+        "spokenConfirmation": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 1000,
+          "description": "Spoken confirmation message generated in the citizen's language."
+        },
+        "detectedLanguage": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "description": "Detected spoken language or dialect."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Water & Drainage",
+            "Streetlights & Power",
+            "Roads & Potholes",
+            "Sanitation & Waste",
+            "Public Transport",
+            "Civic Documents"
+          ],
+          "description": "Municipal service category."
+        },
+        "department": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Routed municipal department."
+        },
+        "locationText": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200,
+          "description": "Locality, street, landmark, or ward extracted from voice."
+        },
+        "wardCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Municipal ward or zone code."
+        },
+        "urgency": {
+          "type": "string",
+          "enum": ["Normal", "High", "Emergency"],
+          "description": "Triage urgency level."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Submitted", "Assigned", "In Progress", "Resolved"],
+          "description": "Current resolution lifecycle state."
+        },
+        "resolutionNote": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Officer or citizen closure note."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of ticket creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "ticketNumber",
+        "userId",
+        "reporterName",
+        "title",
+        "transcript",
+        "englishSummary",
+        "spokenConfirmation",
+        "detectedLanguage",
+        "category",
+        "department",
+        "locationText",
+        "wardCode",
+        "urgency",
+        "status",
+        "resolutionNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GrievanceUpdate": {
+      "title": "GrievanceUpdate",
+      "description": "Immutable activity log entry for a grievance ticket.",
+      "type": "object",
+      "properties": {
+        "grievanceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Parent grievance document ID."
+        },
+        "grievanceOwnerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the citizen who owns the parent grievance."
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the user recording the update."
+        },
+        "authorRole": {
+          "type": "string",
+          "enum": ["Citizen", "Ward Officer"],
+          "description": "Role label for the update author."
+        },
+        "note": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 400,
+          "description": "Status update or clarification note."
+        },
+        "statusSnapshot": {
+          "type": "string",
+          "enum": ["Submitted", "Assigned", "In Progress", "Resolved"],
+          "description": "Ticket status at the time of this update."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of update creation."
+        }
+      },
+      "required": ["grievanceId", "grievanceOwnerId", "authorId", "authorRole", "note", "statusSnapshot", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile preferences keyed by Firebase Auth UID."
+    },
+    "/grievances/{grievanceId}": {
+      "schema": { "$ref": "#/entities/Grievance" },
+      "description": "Voice-filed civic grievance tickets owned by the reporting user."
+    },
+    "/grievances/{grievanceId}/updates/{updateId}": {
+      "schema": { "$ref": "#/entities/GrievanceUpdate" },
+      "description": "Timeline entries belonging to a parent grievance ticket."
+    }
+  }
+}

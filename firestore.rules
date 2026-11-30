@@ -1,0 +1,211 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'scc648778@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'preferredLanguage', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'preferredLanguage', 'defaultWard', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == request.auth.uid && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.preferredLanguage in ['Hindi', 'Hinglish', 'English', 'Tamil', 'Telugu', 'Marathi', 'Bengali', 'Kannada']
+        && (!('defaultWard' in data) || (data.defaultWard is string && data.defaultWard.size() <= 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGrievance(data) {
+      return data.keys().hasAll([
+          'ticketNumber', 'userId', 'reporterName', 'title', 'transcript',
+          'englishSummary', 'spokenConfirmation', 'detectedLanguage', 'category',
+          'department', 'locationText', 'wardCode', 'urgency', 'status',
+          'resolutionNote', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ticketNumber', 'userId', 'reporterName', 'title', 'transcript',
+          'englishSummary', 'spokenConfirmation', 'detectedLanguage', 'category',
+          'department', 'locationText', 'wardCode', 'urgency', 'status',
+          'resolutionNote', 'createdAt', 'updatedAt'
+        ])
+        && data.ticketNumber is string && data.ticketNumber.size() >= 5 && data.ticketNumber.size() <= 32 && data.ticketNumber.matches('^JV-[0-9]{4}-[0-9]{4}$')
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.reporterName is string && data.reporterName.size() >= 1 && data.reporterName.size() <= 100
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 160
+        && data.transcript is string && data.transcript.size() >= 3 && data.transcript.size() <= 2000
+        && data.englishSummary is string && data.englishSummary.size() >= 3 && data.englishSummary.size() <= 500
+        && data.spokenConfirmation is string && data.spokenConfirmation.size() >= 3 && data.spokenConfirmation.size() <= 1000
+        && data.detectedLanguage is string && data.detectedLanguage.size() >= 2 && data.detectedLanguage.size() <= 40
+        && data.category in [
+          'Water & Drainage',
+          'Streetlights & Power',
+          'Roads & Potholes',
+          'Sanitation & Waste',
+          'Public Transport',
+          'Civic Documents'
+        ]
+        && data.department is string && data.department.size() >= 2 && data.department.size() <= 120
+        && data.locationText is string && data.locationText.size() >= 2 && data.locationText.size() <= 200
+        && data.wardCode is string && data.wardCode.size() >= 1 && data.wardCode.size() <= 40
+        && data.urgency in ['Normal', 'High', 'Emergency']
+        && data.status in ['Submitted', 'Assigned', 'In Progress', 'Resolved']
+        && data.resolutionNote is string && data.resolutionNote.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGrievanceUpdateEntry(data, parentGrievanceId) {
+      return data.keys().hasAll(['grievanceId', 'grievanceOwnerId', 'authorId', 'authorRole', 'note', 'statusSnapshot', 'createdAt'])
+        && data.keys().hasOnly(['grievanceId', 'grievanceOwnerId', 'authorId', 'authorRole', 'note', 'statusSnapshot', 'createdAt'])
+        && data.grievanceId is string && data.grievanceId == parentGrievanceId && isValidId(data.grievanceId)
+        && data.grievanceOwnerId is string && isValidId(data.grievanceOwnerId)
+        && data.authorId is string && data.authorId == request.auth.uid && isValidId(data.authorId)
+        && data.authorRole in ['Citizen', 'Ward Officer']
+        && data.note is string && data.note.size() >= 2 && data.note.size() <= 400
+        && data.statusSnapshot in ['Submitted', 'Assigned', 'In Progress', 'Resolved']
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection: admins (read-only via rules, managed server/console) ---
+    match /admins/{adminId} {
+      allow get: if isOwner(adminId);
+      allow list, create, update, delete: if false;
+    }
+
+    // --- Collection: users/{userId} (Strict PII Isolation) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredLanguage', 'defaultWard', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // --- Collection: grievances/{grievanceId} ---
+    match /grievances/{grievanceId} {
+      allow get: if isVerified() && isValidId(grievanceId)
+        && (existing().userId == request.auth.uid || isAdmin());
+
+      allow list: if isVerified()
+        && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified()
+        && isValidId(grievanceId)
+        && isValidGrievance(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'Submitted'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(grievanceId)
+        && isValidGrievance(incoming())
+        && incoming().userId == existing().userId
+        && incoming().ticketNumber == existing().ticketNumber
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().userId == request.auth.uid
+            && existing().status != 'Resolved'
+            && (
+              (
+                // Action: Citizen updates location or ward details
+                incoming().diff(existing()).affectedKeys().hasOnly(['locationText', 'wardCode', 'updatedAt'])
+              )
+              || (
+                // Action: Citizen confirms resolution
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resolutionNote', 'updatedAt'])
+                && incoming().status == 'Resolved'
+              )
+            )
+          )
+        );
+
+      allow delete: if isVerified() && isValidId(grievanceId)
+        && (existing().userId == request.auth.uid || isAdmin());
+
+      // --- Subcollection: grievances/{grievanceId}/updates/{updateId} ---
+      match /updates/{updateId} {
+        allow get: if isVerified()
+          && isValidId(grievanceId)
+          && isValidId(updateId)
+          && exists(/databases/$(database)/documents/grievances/$(grievanceId))
+          && (
+            get(/databases/$(database)/documents/grievances/$(grievanceId)).data.userId == request.auth.uid
+            || isAdmin()
+          );
+
+        allow list: if isVerified()
+          && resource.data.grievanceId == grievanceId
+          && (resource.data.grievanceOwnerId == request.auth.uid || isAdmin());
+
+        allow create: if isVerified()
+          && isValidId(grievanceId)
+          && isValidId(updateId)
+          && isValidGrievanceUpdateEntry(incoming(), grievanceId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/grievances/$(grievanceId))
+          && incoming().grievanceOwnerId == get(/databases/$(database)/documents/grievances/$(grievanceId)).data.userId
+          && (
+            (isAdmin() && incoming().authorRole == 'Ward Officer')
+            || (
+              get(/databases/$(database)/documents/grievances/$(grievanceId)).data.userId == request.auth.uid
+              && incoming().authorRole == 'Citizen'
+              && get(/databases/$(database)/documents/grievances/$(grievanceId)).data.status != 'Resolved'
+            )
+          );
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}
